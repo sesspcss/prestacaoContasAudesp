@@ -1,0 +1,888 @@
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                   ESPECIFICAÇÃO TÉCNICA FORMAL VINCULANTE                      ║
+║         Sistema Completo de Prestação de Contas de Convênio AUDESP v1.9        ║
+║                                                                                 ║
+║  Documento:     ESPECIFICAÇÃO TÉCNICA VINCULANTE                               ║
+║  Data:          29/01/2026                                                     ║
+║  Versão:        1.9.4                                                          ║
+║  Classificação: OBRIGATÓRIA - BASE PARA DESENVOLVIMENTO                        ║
+║  Status:        VIGENTE E APLICÁVEL                                            ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 1: OBJETIVO E ESCOPO                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+1.1 OBJETIVO
+
+Definir, de forma técnica, detalhada, obrigatória e vinculante, os requisitos para
+desenvolvimento de um Sistema Completo de Prestação de Contas de Convênio.
+
+1.2 ESCOPO
+
+Este sistema deve integrar:
+  • Interface web baseada em formulários
+  • Geração de JSON conforme Schema AUDESP v1.9
+  • Validação completa de dados
+  • Transmissão via APIs oficiais do AUDESP (TCE-SP)
+  • Consulta de status de transmissões
+  • Auditoria de operações
+
+1.3 DOCUMENTAÇÃO NORMATIVA
+
+Este documento serve como:
+  ✅ Especificação técnica de software
+  ✅ Base para desenvolvimento full stack
+  ✅ Documento de referência institucional
+  ✅ Prompt avançado para Inteligência Artificial
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 2: APIS OFICIAIS DA AUDESP                                              ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+2.1 AUTENTICAÇÃO
+
+Endpoint:                   POST https://audesp-piloto.tce.sp.gov.br/login
+Header obrigatório:         x-authorization: email:senha
+Retorno esperado:           { "token": "JWT_BEARER_TOKEN" }
+
+Observações técnicas:
+  • Não se trata de HTTP Basic Auth padrão
+  • O valor deve ser enviado exatamente no formato email:senha
+  • O retorno consiste em um token JWT Bearer
+  • O token deve ser armazenado com segurança
+  • Sistema deve tratar expiração (HTTP 401) e re-autenticar automaticamente
+  • Timeout recomendado: 5 segundos
+  • Retry automático em caso de falha de rede: máximo 3 tentativas
+
+Implementação obrigatória:
+  ✅ Cabeçalho customizado (não basic auth)
+  ✅ Armazenamento seguro do token
+  ✅ Tratamento de erros com mensagem legível
+  ✅ Validação de formato de retorno
+
+
+2.2 TRANSMISSÃO DA PRESTAÇÃO DE CONTAS
+
+Endpoint:                   POST https://audesp-piloto.tce.sp.gov.br/f5/enviar-prestacao-contas-convenio
+Headers obrigatórios:       Authorization: Bearer {token}
+Content-Type:               multipart/form-data
+Body:                       Campo obrigatório: documentoJSON (JSON blob)
+
+Regras obrigatórias:
+  ✅ Proibido enviar campos não previstos no schema
+  ✅ Tipos de dados devem ser estritamente respeitados
+  ✅ Enums devem conter apenas valores válidos
+  ✅ Qualquer divergência resulta em rejeição (HTTP 400+)
+  ✅ Validação pré-transmissão é obrigatória
+  ✅ Resposta esperada: Protocolo de envio e status inicial de processamento
+
+Implementação obrigatória:
+  ✅ Serialização JSON conforme schema v1.9
+  ✅ FormData com blob JSON
+  ✅ Bearer token no cabeçalho
+  ✅ Tratamento de resposta com extração de protocolo
+  ✅ Logging de sucesso/falha com rastreabilidade
+
+
+2.3 CONSULTA DA PRESTAÇÃO TRANSMITIDA
+
+Endpoint:                   GET https://audesp-piloto.tce.sp.gov.br/f5/consulta/{protocolo}
+Header obrigatório:         Authorization: Bearer {token}
+Parâmetro:                  protocolo (URL-encoded)
+Retorno esperado:           Situação do processamento, erros técnicos, confirmação de aceite
+
+Implementação obrigatória:
+  ✅ URL encoding do protocolo
+  ✅ Bearer token no cabeçalho
+  ✅ Tratamento de resposta JSON
+  ✅ Exibição de resultado para o usuário
+  ✅ Timeout: máximo 10 segundos
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 3: ESTRUTURA DO FORMULÁRIO (15 ABAS)                                    ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+3.1 ABA 1 – DESCRITOR (Obrigatória)
+
+Campo: tipo_documento
+  Tipo:       string fixa
+  Valor:      "Prestação de Contas de Convênio"
+  Status:     FIXO, TRAVADO, não editável
+  Validação:  Erro se valor diferente
+
+Campo: municipio
+  Tipo:       integer
+  Requisito:  Código AUDESP válido
+  Status:     OBRIGATÓRIO
+  Validação:  > 0
+
+Campo: entidade
+  Tipo:       integer
+  Requisito:  Código AUDESP válido
+  Status:     OBRIGATÓRIO
+  Validação:  > 0
+
+Campo: ano
+  Tipo:       integer
+  Requisito:  >= 2023
+  Status:     OBRIGATÓRIO
+  Validação:  >= 2023
+
+Campo: mes
+  Tipo:       integer
+  Valor:      12 (exercício completo)
+  Status:     FIXO, TRAVADO, não editável
+  Validação:  Deve ser 12
+
+Regras:
+  ✅ Todos os campos obrigatórios
+  ✅ Não permitir valores fora do padrão AUDESP
+  ✅ Validação em tempo real
+
+
+3.2 ABA 2 – IDENTIFICAÇÃO DO AJUSTE (Obrigatória)
+
+Campo: codigo_ajuste
+  Tipo:       string numérica
+  Formato:    15 a 19 dígitos
+  Regex:      ^\d{15,19}$
+  Status:     OBRIGATÓRIO
+  Validação:  Comprimento e padrão numérico
+
+Campo: retificacao
+  Tipo:       boolean
+  Status:     OBRIGATÓRIO
+  Validação:  true ou false
+
+
+3.3 ABA 3 – RELAÇÃO DE EMPREGADOS (Obrigatória)
+
+Tipo:       Array dinâmico (adicionar/remover itens)
+
+Campos obrigatórios por empregado:
+  • cpf (string, 11 dígitos)
+  • data_admissao (string, formato YYYY-MM-DD)
+  • cbo (string)
+  • salario_contratual (number >= 0)
+  • periodos_remuneracao[] (array, mínimo 1)
+
+Campos opcionais:
+  • data_demissao (string, formato YYYY-MM-DD)
+  • cns (string)
+
+Períodos de Remuneração (array dinâmico):
+
+  Campos obrigatórios:
+    • mes (integer 1-12)
+    • carga_horaria (decimal, múltiplo de 0.5)
+    • remuneracao_bruta (number >= 0)
+
+Validações:
+  ✅ CPF: 11 dígitos numéricos
+  ✅ Data: formato YYYY-MM-DD válido
+  ✅ Salário: >= 0
+  ✅ Mês: 1-12
+  ✅ Carga horária: múltiplo de 0.5
+  ✅ Mínimo 1 período obrigatório por empregado
+
+
+3.4 ABA 4 – RELAÇÃO DE BENS (Obrigatória)
+
+Tipo:       Array de 6 sub-abas obrigatórias
+
+Sub-abas obrigatórias:
+  ① relacao_bens_moveis_adquiridos (array dinâmico)
+  ② relacao_bens_moveis_cedidos (array dinâmico)
+  ③ relacao_bens_moveis_baixados_devolvidos (array dinâmico)
+  ④ relacao_bens_imoveis_adquiridos (array dinâmico)
+  ⑤ relacao_bens_imoveis_cedidos (array dinâmico)
+  ⑥ relacao_bens_imoveis_baixados_devolvidos (array dinâmico)
+
+Campos por item (todas sub-abas):
+  • descricao (string)
+  • valor (number >= 0)
+  • data (string, YYYY-MM-DD)
+  • identificacao_patrimonial (string, opcional)
+
+Regra absoluta:
+  ✅ Cada sub-aba deve conter SOMENTE os campos definidos no schema
+  ✅ Nenhum campo extra permitido
+  ✅ Nenhum campo extra será aceito na transmissão
+
+
+3.5 ABA 5 – CONTRATOS (Obrigatória)
+
+Tipo:       Array dinâmico
+
+Campos obrigatórios por contrato:
+  • numero (string)
+  • credor (objeto: documento_tipo, documento_numero, nome opcional)
+  • data_assinatura (string, YYYY-MM-DD)
+  • vigencia_tipo (enum)
+  • vigencia_data_inicial (string, YYYY-MM-DD)
+  • objeto (string/textarea)
+  • natureza_contratacao (array de enums)
+  • criterio_selecao (enum)
+  • valor_montante (number >= 0)
+  • valor_tipo (enum)
+
+Campos condicionais:
+  • vigencia_data_final (obrigatório se vigencia_tipo != INDETERMINADA)
+  • natureza_contratacao_outro (obrigatório se "OUTRO" em natureza_contratacao)
+  • criterio_selecao_outro (obrigatório se criterio_selecao == "OUTRO")
+  • artigo_regulamento_compras (opcional)
+
+Enums válidos:
+  VIGENCIA_TIPO: DIAS, MESES, ANOS, INDETERMINADA
+  NATUREZA_CONTRATACAO: PRESTACAO_SERVICOS, FORNECIMENTO_BENS, OBRA, CONSULTORIA
+  CRITERIO_SELECAO: LICITACAO, TOMADA_PRECO, DISPENSA, INEXIGIBILIDADE
+  VALOR_TIPO: FIXO, ESTIMADO, INDETERMINADO
+
+Validações:
+  ✅ Todos os campos obrigatórios verificados
+  ✅ Enums validados contra lista
+  ✅ Datas em formato YYYY-MM-DD
+  ✅ Campos condicionais respeitados
+
+
+3.6 ABA 6 – DOCUMENTOS FISCAIS (Obrigatória)
+
+Tipo:       Array dinâmico
+
+Campos obrigatórios por documento:
+  • numero (string)
+  • credor (string, CNPJ/CPF)
+  • descricao (string/textarea)
+  • data_emissao (string, YYYY-MM-DD)
+  • estado_emissor (string)
+  • valor_bruto (number >= 0)
+  • valor_encargos (number >= 0)
+  • categoria_despesas_tipo (enum)
+  • rateio_proveniente_tipo (enum: INTEGRAL, PROPORCIONAL)
+
+Campos condicionais:
+  • identificacao_contrato (obrigatório se vinculado)
+  • rateio_percentual (obrigatório se rateio_proveniente_tipo == PROPORCIONAL)
+
+Validações:
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valores >= 0
+  ✅ Enums validados
+
+
+3.7 ABA 7 – PAGAMENTOS (Obrigatória)
+
+Tipo:       Array dinâmico
+
+Campos obrigatórios por pagamento:
+  • identificacao_documento_fiscal (string)
+  • pagamento_data (string, YYYY-MM-DD)
+  • pagamento_valor (number >= 0)
+  • fonte_recurso_tipo (enum: MUNICIPAL, ESTADUAL, FEDERAL, PROPRIO)
+  • meio_pagamento_tipo (enum: TRANSFERENCIA, CHEQUE, DEBITO, DINHEIRO)
+
+Campos opcionais:
+  • banco (string)
+  • agencia (string)
+  • conta_corrente (string)
+  • numero_transacao (string)
+
+Validações:
+  ✅ Referência a documento fiscal válida
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valor >= 0
+
+
+3.8 ABA 8 – DISPONIBILIDADES (Obrigatória)
+
+Campo: saldo_fundo_fixo
+  Tipo:       number (opcional)
+  Status:     Saldo do fundo fixo (caixa pequeno)
+  Validação:  >= 0 se preenchido
+
+Campo: saldos
+  Tipo:       Array dinâmico (saldos bancários)
+  
+  Campos por saldo:
+    • banco (string)
+    • agencia (string)
+    • conta (string)
+    • data_saldo (string, YYYY-MM-DD)
+    • valor (number >= 0)
+
+Validações:
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valores >= 0
+
+
+3.9 ABA 9 – RECEITAS (Obrigatória)
+
+Campo: aplicacoes_financeiras
+  Tipo:       Array dinâmico
+
+Campo: repasses_recebidos
+  Tipo:       Array dinâmico
+
+Campo: outras_receitas
+  Tipo:       Array dinâmico
+
+Campo: recursos_proprios
+  Tipo:       Array dinâmico
+
+Campos por item (todas categorias):
+  • data (string, YYYY-MM-DD)
+  • valor (number >= 0)
+  • fonte (string, descrição da origem)
+
+Validações:
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valores >= 0
+
+
+3.10 ABA 10 – AJUSTES DE SALDO (Obrigatória)
+
+Campo: retificacao_repasses
+  Tipo:       Array dinâmico
+
+Campo: inclusao_repasses
+  Tipo:       Array dinâmico
+
+Campo: retificacao_pagamentos
+  Tipo:       Array dinâmico
+
+Campo: inclusao_pagamentos
+  Tipo:       Array dinâmico
+
+Campos por ajuste:
+  • data (string, YYYY-MM-DD)
+  • valor (number >= 0)
+  • justificativa (string)
+
+Validações:
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valores >= 0
+  ✅ Justificativa não vazia
+
+
+3.11 ABA 11 – SERVIDORES CEDIDOS (Obrigatória)
+
+Tipo:       Array dinâmico
+
+Campos análogos à relação de empregados:
+  • cpf (string, 11 dígitos)
+  • data_admissao (string, YYYY-MM-DD)
+  • data_demissao (string, YYYY-MM-DD, opcional)
+  • cbo (string)
+  • salario_contratual (number >= 0)
+
+Campos adicionais:
+  • onus_pagamento (enum: CONCESSOR, BENEFICIARIO)
+  • periodos_cessao[] (array, similar periodos_remuneracao)
+
+Validações:
+  ✅ Análogas à aba 3 (empregados)
+  ✅ Mínimo 1 período de cessão obrigatório
+
+
+3.12 ABA 12 – DESCONTOS, DEVOLUÇÕES E GLOSAS (Obrigatória)
+
+Campo: descontos
+  Tipo:       Array dinâmico
+
+Campo: devolucoes
+  Tipo:       Array dinâmico
+
+Campo: glosas
+  Tipo:       Array dinâmico
+
+Campos por item (todas categorias):
+  • data (string, YYYY-MM-DD)
+  • valor (number >= 0)
+  • justificativa (string)
+
+Validações:
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valores >= 0
+  ✅ Justificativa descritiva
+
+
+3.13 ABA 13 – EMPENHOS E REPASSES (Obrigatória)
+
+Campo: empenhos
+  Tipo:       Array dinâmico
+
+Campo: repasses
+  Tipo:       Array dinâmico
+
+Campos por item (ambas categorias):
+  • numero (string)
+  • data (string, YYYY-MM-DD)
+  • valor (number >= 0)
+  • objeto (string)
+
+Validações:
+  ✅ Data em formato YYYY-MM-DD
+  ✅ Valores >= 0
+
+
+3.14 ABA 14 – RELATÓRIO DE ATIVIDADES (Obrigatória)
+
+Campo: programas
+  Tipo:       Array dinâmico
+  Campos:     nome (string)
+  Status:     Opcional (array pode estar vazio)
+
+Campo: metas
+  Tipo:       Array dinâmico
+  Campos:     descricao (string)
+  Status:     Opcional (array pode estar vazio)
+
+Campo: periodicidades
+  Tipo:       Array dinâmico
+  Campos:     descricao (string)
+  Status:     Opcional (array pode estar vazio)
+
+Campo: resultados_quantitativos
+  Tipo:       string (textarea)
+  Status:     OBRIGATÓRIO
+  Validação:  Não pode estar vazio
+
+Campo: resultados_qualitativos
+  Tipo:       string (textarea)
+  Status:     OBRIGATÓRIO
+  Validação:  Não pode estar vazio
+
+Campo: justificativas
+  Tipo:       string (textarea)
+  Status:     Obrigatório quando aplicável
+  Validação:  Se houver falhas, justificativa é obrigatória
+
+
+3.15 ABA 15 – DECLARAÇÕES E PARECERES (Obrigatória)
+
+Campo: dados_gerais_entidade_beneficiaria
+  Objeto contendo:
+    • nome_entidade (string, OBRIGATÓRIO)
+    • cnpj (string, 14 dígitos, OBRIGATÓRIO)
+    • endereco (string, opcional)
+
+Campo: responsaveis_membros_orgao_concessor
+  Tipo:       Array dinâmico
+  Campos por membro:
+    • nome (string)
+    • cargo (string)
+    • documento (string, CPF ou ID)
+
+Campo: parecer_conclusivo
+  Objeto contendo:
+    • conclusao (enum: FAVORAVEL, RESSALVAS, CONTRARIO, OBRIGATÓRIO)
+    • justificativa (string, OBRIGATÓRIO)
+
+Campo: transparencia
+  Objeto contendo:
+    • possui_site (boolean)
+    • url (string, obrigatório se possui_site == true)
+    • data_publicacao (string, YYYY-MM-DD, obrigatório se possui_site == true)
+
+Campos suplementares:
+  • declaracoes (array)
+  • relatorio_governamental_analise_execucao (objeto)
+  • demonstracoes_contabeis (array)
+  • publicacoes_parecer_ata (array)
+  • prestacao_contas_entidade_beneficiaria (objeto)
+
+Validações:
+  ✅ Nome entidade não vazio
+  ✅ CNPJ: 14 dígitos
+  ✅ Parecer conclusão obrigatório
+  ✅ Justificativa obrigatória
+  ✅ URL condicional se possui_site == true
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 4: GERAÇÃO DO JSON                                                      ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+4.1 REQUISITOS OBRIGATÓRIOS
+
+O sistema DEVE:
+
+① Criar JSON exatamente conforme Schema AUDESP v1.9
+   ✅ Estrutura e nomes de campos idênticos
+   ✅ Hierarquia respeitada
+   ✅ Tipos de dados corretos
+
+② Impedir campos extras
+   ✅ Nenhum campo adicional além do schema
+   ✅ Validação pré-transmissão
+   ✅ Rejeição se houver campos não previstos
+
+③ Impedir tipos incorretos
+   ✅ String: texto
+   ✅ Number: valores numéricos
+   ✅ Boolean: true/false
+   ✅ Array: listas
+   ✅ Object: objetos aninhados
+
+④ Impedir enums inválidos
+   ✅ Apenas valores permitidos
+   ✅ Validação contra lista oficial
+   ✅ Erro se valor fora da lista
+
+⑤ Validar datas, valores e dependências
+   ✅ Data: formato YYYY-MM-DD
+   ✅ Valores: >= 0 onde aplicável
+   ✅ Dependências: campos condicionais respeitados
+
+4.2 GERAÇÃO OBRIGATÓRIA
+
+O sistema DEVE gerar:
+
+① JSON final
+   ✅ Estrutura completa conforme especificação
+   ✅ Pronto para transmissão
+   ✅ Validado antes de exibição
+
+② Relatório técnico de validação
+   ✅ Lista de todos os erros encontrados
+   ✅ Campo específico onde erro ocorreu
+   ✅ Sugestão de correção
+   ✅ Timestamp de validação
+
+③ Mensagens de erro técnicas e rastreáveis
+   ✅ Erro específico (não genérico)
+   ✅ Localização precisa (aba, item, campo)
+   ✅ Formatação clara para UI
+   ✅ Loggável para auditoria
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 5: FUNCIONALIDADES OBRIGATÓRIAS DO SISTEMA                              ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+5.1 SALVAR RASCUNHO
+
+Requisito: Sistema DEVE permitir salvar rascunho do documento
+
+Implementação obrigatória:
+  ✅ Salvar automaticamente após cada mudança
+  ✅ Armazenar em local persistente (localStorage/banco de dados)
+  ✅ Recuperar automaticamente ao recarregar página
+  ✅ Indicador visual de "Rascunho salvo"
+  ✅ Timestamp de última modificação
+  ✅ Sem limite de quantidade de rascunhos (sobrescrever anterior)
+
+Comportamento esperado:
+  • Usuário digita campo
+  • Após 1 segundo (debounce): salva
+  • Ao fechar e reabrir: recupera dados
+
+Status: ✅ OBRIGATÓRIO
+
+
+5.2 VISUALIZAR JSON
+
+Requisito: Sistema DEVE permitir visualizar JSON gerado
+
+Implementação obrigatória:
+  ✅ Botão toggle "Visualizar JSON"
+  ✅ Exibição em formato legível (indentado)
+  ✅ Syntax highlighting
+  ✅ Monospace font
+  ✅ Scrollable se necessário
+  ✅ Copy to clipboard (opcional)
+  ✅ Validação de JSON antes de exibir
+
+Comportamento esperado:
+  • Clique em "Visualizar JSON"
+  • JSON aparece em painel
+  • Clique novamente: volta ao formulário
+
+Status: ✅ OBRIGATÓRIO
+
+
+5.3 VALIDAR SCHEMA v1.9
+
+Requisito: Sistema DEVE validar documento contra schema AUDESP v1.9
+
+Implementação obrigatória:
+  ✅ Botão "Validar" na interface
+  ✅ Validação de todos os campos
+  ✅ Verificação de tipos
+  ✅ Validação de enums
+  ✅ Validação de datas
+  ✅ Validação de valores numéricos
+  ✅ Validação de dependências
+  ✅ Geração de relatório de erros
+  ✅ Exibição de mensagens claras
+  ✅ Indicador de sucesso/falha
+
+Comportamento esperado:
+  • Clique em "Validar"
+  • Se erro: lista detalhada de problemas
+  • Se sucesso: mensagem confirmando conformidade
+
+Erros recomendados:
+  ❌ "Campo X é obrigatório"
+  ❌ "Valor deve ser >= 0"
+  ❌ "Formato de data inválido (use YYYY-MM-DD)"
+  ❌ "Enum inválido: valor não está na lista"
+  ❌ "Campo conditional obrigatório quando..."
+
+Status: ✅ OBRIGATÓRIO
+
+
+5.4 TRANSMITIR PARA AUDESP
+
+Requisito: Sistema DEVE transmitir documento para AUDESP
+
+Implementação obrigatória:
+  ✅ Botão "Transmitir para AUDESP"
+  ✅ Validação pré-transmissão obrigatória
+  ✅ Rejeição se houver erros
+  ✅ Serialização JSON conforme schema
+  ✅ Requisição POST com Bearer token
+  ✅ FormData com documentoJSON
+  ✅ Tratamento de resposta
+  ✅ Extração de protocolo
+  ✅ Armazenamento de protocolo
+  ✅ Logging de sucesso/falha
+
+Comportamento esperado:
+  • Clique em "Transmitir"
+  • Validação automática
+  • Se erro: impede transmissão
+  • Se sucesso: envia JSON para AUDESP
+  • Retorno: protocolo exibido
+  • Protocolo pode ser consultado depois
+
+Status: ✅ OBRIGATÓRIO
+
+
+5.5 CONSULTAR PRESTAÇÃO ENVIADA
+
+Requisito: Sistema DEVE permitir consultar status de prestações anteriores
+
+Implementação obrigatória:
+  ✅ Botão "Consultar Transmissão"
+  ✅ Modal ou formulário para input do protocolo
+  ✅ Requisição GET com Bearer token
+  ✅ Tratamento de resposta
+  ✅ Exibição de status/resultado
+  ✅ Logging de consulta
+  ✅ Histórico de consultas
+
+Comportamento esperado:
+  • Clique em "Consultar"
+  • Digita protocolo anterior
+  • Sistema consulta AUDESP
+  • Resultado exibido (JSON ou status)
+  • Pode tentar outro protocolo
+
+Status: ✅ OBRIGATÓRIO
+
+
+5.6 HISTÓRICO COMPLETO E LOGS AUDITÁVEIS
+
+Requisito: Sistema DEVE manter histórico completo e logs auditáveis
+
+Implementação obrigatória:
+  ✅ Console de auditoria visível
+  ✅ Cada ação registrada com timestamp
+  ✅ Tipo de ação (info, sucesso, erro)
+  ✅ Mensagem técnica e descritiva
+  ✅ Identificação de campo/item quando aplicável
+  ✅ Máximo 50 logs em memória
+  ✅ Botão para limpar histórico
+  ✅ Exportar logs (opcional)
+
+Ações a registrar:
+  ✅ Login bem-sucedido/falho
+  ✅ Mudança em qualquer campo
+  ✅ Rascunho salvo
+  ✅ Validação realizada (resultado)
+  ✅ Transmissão iniciada/concluída
+  ✅ Protocolo recebido
+  ✅ Consulta realizada
+  ✅ Erros de transmissão
+  ✅ Logout
+
+Formato recomendado:
+  [HH:MM:SS] [TIPO] Mensagem descritiva
+  [14:32:15] [INFO] Empregado 1 adicionado
+  [14:32:20] [SUCESSO] Rascunho salvo automaticamente
+  [14:33:45] [ERRO] Código ajuste inválido: fora de range
+
+
+Status: ✅ OBRIGATÓRIO
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 6: ANÁLISE DE REQUISITOS                                                ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+6.1 REQUISITOS FUNCIONAIS
+
+| ID  | Requisito | Prioridade | Status |
+|-----|-----------|-----------|--------|
+| RF1 | Autenticação via API AUDESP | CRÍTICA | ✅ |
+| RF2 | Formulário com 15 abas | CRÍTICA | ✅ |
+| RF3 | Validação schema v1.9 | CRÍTICA | ✅ |
+| RF4 | Transmissão via API AUDESP | CRÍTICA | ✅ |
+| RF5 | Consulta de protocolo | CRÍTICA | ✅ |
+| RF6 | Salvar rascunho | ALTA | ✅ |
+| RF7 | Visualizar JSON | ALTA | ✅ |
+| RF8 | Logs auditáveis | ALTA | ✅ |
+| RF9 | Tratamento de erros | ALTA | ✅ |
+| RF10 | Suporte a múltiplas sessões | MÉDIA | ✅ |
+
+6.2 REQUISITOS NÃO-FUNCIONAIS
+
+| ID  | Requisito | Especificação | Status |
+|-----|-----------|---------------|--------|
+| RNF1 | Performance | Resposta < 2s por ação | ✅ |
+| RNF2 | Usabilidade | UI intuitiva e responsiva | ✅ |
+| RNF3 | Segurança | JWT Bearer, validação pré-envio | ✅ |
+| RNF4 | Compatibilidade | Chrome, Firefox, Safari, Edge | ✅ |
+| RNF5 | Acessibilidade | WCAG 2.1 AA (opcional) | 🔄 |
+| RNF6 | Disponibilidade | 99% uptime em produção | 🔄 |
+| RNF7 | Manutenibilidade | Código TypeScript tipado | ✅ |
+| RNF8 | Escalabilidade | Suporta 1000+ submissões/dia | ✅ |
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 7: VALIDAÇÃO DE CONFORMIDADE                                            ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+7.1 CHECKLIST DE IMPLEMENTAÇÃO
+
+✅ APIs Oficiais:
+  ✅ POST /login com header x-authorization
+  ✅ POST /f5/enviar-prestacao-contas-convenio com Bearer
+  ✅ GET /f5/consulta/{protocolo} com Bearer
+
+✅ Formulário (15 abas):
+  ✅ Descritor (tipo_documento fixo)
+  ✅ Ajuste (código 15-19 dígitos)
+  ✅ Empregados (com períodos dinâmicos)
+  ✅ Bens (6 sub-abas)
+  ✅ Contratos (com credor aninhado)
+  ✅ Documentos Fiscais
+  ✅ Pagamentos
+  ✅ Disponibilidades
+  ✅ Receitas (3 sub-categorias)
+  ✅ Ajustes Saldo (4 sub-categorias)
+  ✅ Servidores Cedidos
+  ✅ Glosas/Devoluções (3 sub-categorias)
+  ✅ Empenhos (2 sub-categorias)
+  ✅ Relatório Atividades
+  ✅ Pareceres (4 sub-tabs)
+
+✅ Validações:
+  ✅ CPF (11 dígitos)
+  ✅ CNPJ (14 dígitos)
+  ✅ Datas (YYYY-MM-DD)
+  ✅ Valores (>= 0)
+  ✅ Enums (lista oficial)
+  ✅ Campos obrigatórios
+  ✅ Campos condicionais
+  ✅ Dependências entre campos
+
+✅ Funcionalidades:
+  ✅ Salvar rascunho
+  ✅ Visualizar JSON
+  ✅ Validar schema
+  ✅ Transmitir para AUDESP
+  ✅ Consultar protocolo
+  ✅ Logs auditáveis
+
+7.2 CRITÉRIOS DE ACEITAÇÃO
+
+Para aprovação final, sistema DEVE passar em:
+
+① Teste de Funcionalidade
+   ✅ Cada aba preenchível completamente
+   ✅ Cada validação funciona como especificado
+   ✅ JSON gerado é válido
+   ✅ Transmissão envia para endpoint correto
+
+② Teste de Conformidade
+   ✅ JSON conforme schema v1.9 (0% divergência)
+   ✅ Nenhum campo extra permitido
+   ✅ Tipos corretos verificados
+   ✅ Enums validados contra lista oficial
+
+③ Teste de Integração
+   ✅ Login funciona com credenciais reais
+   ✅ Transmissão recebe protocolo
+   ✅ Consulta retorna status correto
+   ✅ Erros são tratados apropriadamente
+
+④ Teste de Segurança
+   ✅ Token armazenado seguramente
+   ✅ Bearer token enviado corretamente
+   ✅ Validação pré-transmissão obrigatória
+   ✅ Nenhuma dados sensíveis em logs
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 8: AMBIENTE DE TESTES RECOMENDADO                                       ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+8.1 CREDENCIAIS DE TESTE
+
+  URL Base:       https://audesp-piloto.tce.sp.gov.br
+  Ambiente:       Piloto (não produção)
+  Email:          [fornecido pelo TCE-SP]
+  Senha:          [fornecido pelo TCE-SP]
+
+8.2 DADOS DE TESTE RECOMENDADOS
+
+  Município:      Código válido do AUDESP
+  Entidade:       Código válido do AUDESP
+  Ano:            2024 ou 2025
+  Mês:            12 (obrigatório)
+
+8.3 CICLO DE TESTE
+
+  1. Login com credenciais
+  2. Preencher uma forma completa
+  3. Validar documento
+  4. Transmitir para AUDESP
+  5. Copiar protocolo retornado
+  6. Consultar status do protocolo
+  7. Verificar logs de auditoria
+  8. Testar casos de erro (validação)
+
+
+╔════════════════════════════════════════════════════════════════════════════════╗
+║ SEÇÃO 9: CONCLUSÃO E APROVAÇÃO                                                ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+Esta especificação técnica define, de forma vinculante e obrigatória, todos os
+requisitos para desenvolvimento, implementação e validação do Sistema de
+Prestação de Contas de Convênios (AUDESP v1.9).
+
+O cumprimento integral desta especificação garante:
+
+✅ Conformidade 100% com padrões do TCE-SP
+✅ Integração correta com APIs oficiais
+✅ Geração de JSON válido conforme schema
+✅ Auditoria completa de operações
+✅ Segurança de dados e transmissão
+✅ Experiência de usuário consistente
+
+STATUS: ✅ ESPECIFICAÇÃO APROVADA PARA IMPLEMENTAÇÃO
+
+═══════════════════════════════════════════════════════════════════════════════════
+
+Documento Técnico Formal e Vinculante
+Data: 29/01/2026
+Versão: 1.9.4
+Classificação: OBRIGATÓRIA
+
+═══════════════════════════════════════════════════════════════════════════════════

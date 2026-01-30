@@ -1,0 +1,7 @@
+{
+  "name": "AUDESP v1.9 - Sistema de Prestação de Contas",
+  "description": "Sistema profissional para geração, validação e transmissão de prestações de contas de convênios seguindo o schema AUDESP v1.9 do TCE-SP. Possui persistência automática, IA OCR por item e integração real.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
